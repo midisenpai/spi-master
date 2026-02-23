@@ -5,10 +5,10 @@ use ieee.numeric_std.all;
 -- A wrapper file for passing generics through
 entity spi_master_wrapper is
   generic (
-    CLOCK_POLARITY_G     : integer range 0 to 1 := 1;
-    CLOCK_PHASE_G        : integer range 0 to 1 := 0;
-    MSB_FIRST_G          : integer range 0 to 1 := 1;
-    RST_LEVEL_G          : integer range 0 to 1 := 1
+    clock_polarity_g     : integer range 0 to 1 := 1;
+    clock_phase_g        : integer range 0 to 1 := 0;
+    msb_first_g          : integer range 0 to 1 := 1;
+    rst_level_g          : integer range 0 to 1 := 1
     );
   port (
     -- Block necessities

@@ -1,0 +1,31 @@
+# spi_master_formal.sby
+[options]
+mode prove
+
+[engines]
+smtbmc yices
+
+[script]
+# Pull in primitive
+plugin -i slang
+read_slang -D formal oddr.sv
+
+# Read VHDL via GHDL plugin
+plugin -i ghdl
+# ghdl --std=08 spi_master.vhd -e spi_master
+# ghdl --std=08 spi_master_top.vhd -e spi_master_top
+# ghdl --std=08 spi_master_wrapper.vhd -e spi_master_wrapper
+ghdl --std=08 -frelaxed -fsynopsys -P/home/midimaster21b/ghdl-libs/vivado/2024.2 spi_master.vhd spi_master_top.vhd spi_master_wrapper.vhd -e spi_master_wrapper
+
+# Read the SV wrapper with Slang
+read_slang -D formal spi_master_formal_wrapper.sv
+
+# Elaborate with the formal wrapper as the top
+prep -top spi_master_formal_wrapper
+
+[files]
+src/rtl/spi_master.vhd
+src/rtl/spi_master_top.vhd
+src/rtl/spi_master_wrapper.vhd
+src/tb/spi_master_formal_wrapper.sv
+fpga-io-primitives/src/rtl/oddr.sv

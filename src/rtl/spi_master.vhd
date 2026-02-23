@@ -107,6 +107,16 @@ architecture rtl of spi_master is
   signal d2_s               : std_logic;
 
 
+  component oddr is
+    port (
+       clk : in  std_logic;
+       rst : in  std_logic;
+       d1  : in  std_logic;
+       d2  : in  std_logic;
+       q   : out std_logic
+      );
+  end component;
+
 begin
 
   num_bytes <= std_logic_vector(total_byte_count_r);
@@ -424,7 +434,8 @@ begin
   end process;
 
 
-  u_mosi: entity work.oddr
+  -- u_mosi: entity work.oddr
+  u_mosi: oddr
     port map(
       clk => clk_s,
       rst => rst_s,
@@ -434,7 +445,8 @@ begin
       );
 
 
-  u_sclk: entity work.oddr
+  -- u_sclk: entity work.oddr
+  u_sclk: oddr
     port map(
       clk => clk_in,
       rst => rst_s,
