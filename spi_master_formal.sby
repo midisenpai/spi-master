@@ -15,7 +15,7 @@ plugin -i ghdl
 # ghdl --std=08 spi_master.vhd -e spi_master
 # ghdl --std=08 spi_master_top.vhd -e spi_master_top
 # ghdl --std=08 spi_master_wrapper.vhd -e spi_master_wrapper
-ghdl --std=08 -frelaxed -fsynopsys -P/home/midimaster21b/ghdl-libs/vivado/2024.2 spi_master.vhd spi_master_top.vhd spi_master_wrapper.vhd -e spi_master_wrapper
+ghdl --std=08 -frelaxed -fsynopsys -P/home/midimaster21b/ghdl-libs/vivado/2024.2 -gclock_polarity_g=0 -gclock_phase_g=0 -gmsb_first_g=1 -grst_level_g=0 spi_master.vhd spi_master_top.vhd spi_master_wrapper.vhd -e spi_master_wrapper
 
 # Read the SV wrapper with Slang
 read_slang -D formal spi_master_formal_wrapper.sv

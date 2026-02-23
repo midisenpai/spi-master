@@ -29,13 +29,9 @@ module spi_master_formal_wrapper;
    logic	 mosi_success_s = '0;
    logic	 miso_success_s = '0;
 
-   // VHDL wrapper to expose parameters
-   spi_master_wrapper #(
-			.clock_polarity_g(CLOCK_POLARITY_G),
-			.clock_phase_g(CLOCK_PHASE_G),
-			.msb_first_g(MSB_FIRST),
-			.rst_level_g(RST_LEVEL)
-			) dut (
+   // GHDL resolves VHDL generics at elaboration time (via -g flags in .sby),
+   // so they cannot be overridden as Verilog parameters here.
+   spi_master_wrapper dut (
 			       .clk_in(clk),
 			       .rst_in(rstn),
 			       .sclk(sclk),
