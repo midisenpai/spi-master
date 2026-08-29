@@ -7,7 +7,7 @@ set currentDir [file normalize .]
 set ipGenDir   [file join $currentDir "ip_tmp"]
 set ipDir      [file join $currentDir "ip_repo"]
 set corePath   [file join $ipDir component.xml]
-set vendor     "midimaster21b"
+set vendor     "midisenpai"
 set library    "comm"
 set taxonomy   "/Communication"
 set files      [get_files];
