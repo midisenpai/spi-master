@@ -11,7 +11,7 @@ set vendor     "midisenpai"
 set library    "comm"
 set taxonomy   "/Communication"
 set files      [get_files];
-set topModule  spi_master_wrapper
+set topModule  spi_master
 
 
 puts "================================================================";

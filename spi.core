@@ -1,21 +1,23 @@
 CAPI=2:
-name: midisenpai:comm:spi-master:0.1.2
-description: A simple SPI master implementation
+name: midisenpai:comm:spi-master:0.2.0
+description: SPI master with AXI-Stream, frames of any width, all modes and programmable chip select times
 
 filesets:
+  # What dependent cores get
   rtl:
+    logical_name: work
     files:
       - src/rtl/spi_master.vhd
-      - src/rtl/spi_master_wrapper.vhd
-    file_type: vhdlSource
-    depend:
-    - ==midisenpai:prim:ddr:0.1.1
+    file_type: vhdlSource-2008
 
   tb:
     files:
       - src/tb/spi_master_tb.sv
     file_type: systemVerilogSource
-    depend: [midisenpai:bfm:axis, midisenpai:bfm:spi, midisenpai:comm:amba-interfaces]
+    depend:
+      - ">=midisenpai:bfm:axis:0.3.1"
+      - ">=midisenpai:bfm:spi:0.2.0"
+      - midisenpai:comm:amba-interfaces
 
   pkg_ip:
     files:
@@ -23,37 +25,194 @@ filesets:
     file_type: tclSource
 
 targets:
-  # Special FuseSoC target
+  # Special FuseSoC target (what dependent cores see)
   default: &default
     default_tool: vivado
     filesets:
       - rtl
-      - pkg_ip
-    toplevel: spi_master_wrapper
-
+    toplevel: spi_master
     tools:
       vivado:
+        part: xc7z020clg400-1
+        synth: vivado
         pnr: none
 
-
-  # Simulation target
-  sim:
+  # Package the core for the Vivado IP catalog
+  package:
     <<: *default
-    description: Simulate the design
-    default_tool: xsim
+    description: Package the core as Vivado IP
     filesets_append:
-      - tb
+      - pkg_ip
+
+  # Each set of generics is its own netlist: a synth_<name> target and the sim_<name> target
+  # that runs the testbench against it, with the same numbers. All of them also run on the VHDL
+  # source with --tool xsim.
+
+  # Mode 1, 16 bits: a magnetic encoder at 6.25 MHz, for a clock of 100 MHz
+  synth: &synth
+    default_tool: ghdl
+    filesets: [rtl]
+    toplevel: spi_master
+    parameters: [CLOCK_POLARITY_G=0, CLOCK_PHASE_G=1, FRAME_BITS_G=16, CLK_DIV_G=8, CS_SETUP_G=35, CS_HOLD_G=5, CS_IDLE_G=35]
+
+  sim: &sim
+    description: Simulate mode 1 with frames of 16 bits
+    default_tool: verilator
+    filesets: [rtl, tb]
     toplevel: spi_master_tb
+    parameters: [CLOCK_POLARITY=0, CLOCK_PHASE=1, FRAME_BITS=16, CLK_DIV=8, CS_SETUP=35, CS_HOLD=5, CS_IDLE=35, MISO_DELAY_NS=40, seed]
+    tools:
+      xsim:
+        xelab_options: [--debug, typical, --timescale, 1ns/1ps]
+
+  # Mode 0, 8 bits, as fast as it gets
+  synth_mode0:
+    <<: *synth
+    parameters: [CLOCK_POLARITY_G=0, CLOCK_PHASE_G=0, FRAME_BITS_G=8, CLK_DIV_G=1, CS_SETUP_G=1, CS_HOLD_G=1, CS_IDLE_G=1]
+
+  sim_mode0:
+    <<: *sim
+    description: Simulate mode 0 with frames of 8 bits at half the clock
+    parameters: [CLOCK_POLARITY=0, CLOCK_PHASE=0, FRAME_BITS=8, CLK_DIV=1, CS_SETUP=1, CS_HOLD=1, CS_IDLE=1, MISO_DELAY_NS=0, seed]
+
+  # Mode 2, 13 bits, with a slave far away
+  synth_mode2:
+    <<: *synth
+    parameters: [CLOCK_POLARITY_G=1, CLOCK_PHASE_G=0, FRAME_BITS_G=13, CLK_DIV_G=3, CS_SETUP_G=4, CS_HOLD_G=7, CS_IDLE_G=3, SAMPLE_DELAY_G=2]
+
+  sim_mode2:
+    <<: *sim
+    description: Simulate mode 2 with frames of 13 bits and a delayed sampling
+    parameters: [CLOCK_POLARITY=1, CLOCK_PHASE=0, FRAME_BITS=13, CLK_DIV=3, CS_SETUP=4, CS_HOLD=7, CS_IDLE=3, SAMPLE_DELAY=2, MISO_DELAY_NS=48, seed]
+
+  # Mode 3, 24 bits, lowest bit first
+  synth_mode3:
+    <<: *synth
+    parameters: [CLOCK_POLARITY_G=1, CLOCK_PHASE_G=1, MSB_FIRST_G=0, FRAME_BITS_G=24, CLK_DIV_G=2, CS_SETUP_G=3, CS_HOLD_G=2, CS_IDLE_G=9]
+
+  sim_mode3:
+    <<: *sim
+    description: Simulate mode 3 with frames of 24 bits, lowest bit first
+    parameters: [CLOCK_POLARITY=1, CLOCK_PHASE=1, MSB_FIRST=0, FRAME_BITS=24, CLK_DIV=2, CS_SETUP=3, CS_HOLD=2, CS_IDLE=9, MISO_DELAY_NS=15, seed]
 
 
 parameters:
-  CLOCK_PHASE_G:
-    datatype: "int"
-    description: The SPI clock phase of the IP
-    paramtype: vlogparam
-    default: 0
   CLOCK_POLARITY_G:
-    datatype: "int"
-    description: The SPI clock polarity of the IP
-    paramtype: vlogparam
+    datatype: int
     default: 0
+    paramtype: generic
+    description: SCLK at rest
+
+  CLOCK_PHASE_G:
+    datatype: int
+    default: 0
+    paramtype: generic
+    description: Edge of SCLK that samples. 0 is the first, 1 the second
+
+  MSB_FIRST_G:
+    datatype: int
+    default: 1
+    paramtype: generic
+    description: 1 for the highest bit first
+
+  FRAME_BITS_G:
+    datatype: int
+    default: 8
+    paramtype: generic
+    description: Bits of a frame
+
+  CLK_DIV_G:
+    datatype: int
+    default: 4
+    paramtype: generic
+    description: Half a period of SCLK in clock cycles
+
+  CS_SETUP_G:
+    datatype: int
+    default: 4
+    paramtype: generic
+    description: Clock cycles from chip select to SCLK
+
+  CS_HOLD_G:
+    datatype: int
+    default: 4
+    paramtype: generic
+    description: Clock cycles from SCLK to chip select
+
+  CS_IDLE_G:
+    datatype: int
+    default: 4
+    paramtype: generic
+    description: Clock cycles of chip select high between transactions
+
+  SAMPLE_DELAY_G:
+    datatype: int
+    default: 0
+    paramtype: generic
+    description: Clock cycles miso is taken later
+
+  CLOCK_POLARITY:
+    datatype: int
+    default: 0
+    paramtype: vlogparam
+    description: What the testbench expects of CLOCK_POLARITY_G
+
+  CLOCK_PHASE:
+    datatype: int
+    default: 1
+    paramtype: vlogparam
+    description: What the testbench expects of CLOCK_PHASE_G
+
+  MSB_FIRST:
+    datatype: int
+    default: 1
+    paramtype: vlogparam
+    description: What the testbench expects of MSB_FIRST_G
+
+  FRAME_BITS:
+    datatype: int
+    default: 16
+    paramtype: vlogparam
+    description: What the testbench expects of FRAME_BITS_G
+
+  CLK_DIV:
+    datatype: int
+    default: 8
+    paramtype: vlogparam
+    description: What the testbench expects of CLK_DIV_G
+
+  CS_SETUP:
+    datatype: int
+    default: 35
+    paramtype: vlogparam
+    description: What the testbench expects of CS_SETUP_G
+
+  CS_HOLD:
+    datatype: int
+    default: 5
+    paramtype: vlogparam
+    description: What the testbench expects of CS_HOLD_G
+
+  CS_IDLE:
+    datatype: int
+    default: 35
+    paramtype: vlogparam
+    description: What the testbench expects of CS_IDLE_G
+
+  SAMPLE_DELAY:
+    datatype: int
+    default: 0
+    paramtype: vlogparam
+    description: What the testbench expects of SAMPLE_DELAY_G
+
+  MISO_DELAY_NS:
+    datatype: int
+    default: 40
+    paramtype: vlogparam
+    description: Delay of the slave in the testbench
+
+  seed:
+    datatype: int
+    default: 1
+    paramtype: plusarg
+    description: Seed of the random stimulus
